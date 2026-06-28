@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CourseMS API Tester</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --theme-main: #3b82f6; /* default blue */
+            --theme-hover: #2563eb;
+            --theme-light: #eff6ff;
+            --theme-text-light: #2563eb;
+            --theme-border: #3b82f6;
+        }
+        body.theme-ADMIN {
+            --theme-main: #f87171; /* pastel red */
+            --theme-hover: #ef4444;
+            --theme-light: #fef2f2;
+            --theme-text-light: #dc2626;
+            --theme-border: #f87171;
+        }
+        body.theme-TEACHER {
+            --theme-main: #fbbf24; /* pastel yellow */
+            --theme-hover: #f59e0b;
+            --theme-light: #fffbeb;
+            --theme-text-light: #d97706;
+            --theme-border: #fbbf24;
+        }
+        body.theme-STUDENT {
+            --theme-main: #60a5fa; /* pastel blue */
+            --theme-hover: #3b82f6;
+            --theme-light: #eff6ff;
+            --theme-text-light: #2563eb;
+            --theme-border: #60a5fa;
+        }
+        
+        .theme-bg { background-color: var(--theme-main); }
+        .theme-bg-hover:hover { background-color: var(--theme-hover); }
+        .theme-border { border-color: var(--theme-border); }
+        .theme-focus:focus { 
+            border-color: var(--theme-main); 
+            box-shadow: 0 0 0 1px var(--theme-main); 
+            outline: none;
+        }
+        .active-btn {
+            background-color: var(--theme-light) !important;
+            color: var(--theme-text-light) !important;
+            font-weight: bold;
+        }
+
+        pre {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            font-size: 0.875rem;
+        }
+        .string { color: #ce9178; }
+        .number { color: #b5cea8; }
+        .boolean { color: #569cd6; }
+        .null { color: #569cd6; }
+        .key { color: #9cdcfe; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col font-sans">
+
+    <!-- Header -->
+    <header class="theme-bg text-white p-4 shadow-md flex justify-between items-center transition-colors duration-300">
+        <h1 class="text-2xl font-bold">CourseMS API Tester</h1>
+        <div class="flex space-x-4 items-center">
+            <div>
+                <label class="text-sm">Base URL:</label>
+                <input type="text" id="baseUrl" value="http://localhost:8081" class="text-black px-2 py-1 rounded text-sm w-48">
+            </div>
+            <div>
+                <label class="text-sm">Token (Bearer):</label>
+                <input type="text" id="jwtToken" placeholder="Sẽ tự động điền khi Login" class="text-black px-2 py-1 rounded text-sm w-64">
+            </div>
+            <span id="roleBadge" class="bg-white text-black px-2 py-1 rounded text-xs font-bold hidden shadow">GUEST</span>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- Sidebar Navigation -->
+        <aside class="w-64 bg-white border-r overflow-y-auto p-4 space-y-6 shadow-inner">
+            <div id="nav-container"></div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-6 overflow-y-auto flex flex-col space-y-6">
+            
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 theme-border transition-colors duration-300">
+                <h2 id="formTitle" class="text-xl font-bold text-gray-800 mb-2">Chọn một API bên trái để bắt đầu</h2>
+                <p id="formEndpoint" class="text-sm text-gray-500 font-mono mb-6">...</p>
+                
+                <form id="dynamicForm" class="space-y-4 max-w-2xl">
+                    <!-- Form fields will be generated here -->
+                </form>
+
+                <div class="mt-6 flex space-x-4 items-center">
+                    <button id="btnExecute" class="theme-bg theme-bg-hover text-white px-6 py-2 rounded shadow font-semibold transition-colors disabled:opacity-50">
+                        Gửi Request (Send)
+                    </button>
+                    <span id="statusIndicator" class="py-2 font-semibold"></span>
+                </div>
+            </div>
+
+            <!-- Table Display for Arrays -->
+            <div id="tableContainer" class="bg-white p-6 rounded-lg shadow-md hidden">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">Kết quả Dạng Bảng</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white border">
+                        <thead id="tableHead" class="bg-gray-100"></thead>
+                        <tbody id="tableBody" class="divide-y"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- JSON Input/Output -->
+            <div class="grid grid-cols-2 gap-6">
+                <div class="bg-white p-4 rounded-lg shadow-md">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2">JSON Input (Request Body)</h3>
+                    <pre id="jsonInput">Chưa có dữ liệu</pre>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-md">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2">JSON Output (Response)</h3>
+                    <pre id="jsonOutput">Chưa có dữ liệu</pre>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // --- 1. API DEFINITIONS ---
+        const apiConfig = [
+            {
+                group: "Xác Thực (Auth)",
+                apis: [
+                    { id: 'auth_login', title: '1. Đăng nhập', method: 'POST', endpoint: '/api/auth/login', fields: [
+                        { name: 'username', label: 'Tên đăng nhập', type: 'text', value: 'admin' },
+                        { name: 'password', label: 'Mật khẩu', type: 'text', value: 'admin123' }
+                    ]},
+                    { id: 'auth_me', title: '2. Thông tin cá nhân', method: 'GET', endpoint: '/api/auth/me', fields: [] }
+                ]
+            },
+            {
+                group: "Quản lý Người dùng (Admin)",
+                apis: [
+                    { id: 'user_list', title: '3. Danh sách Users', method: 'GET', endpoint: '/api/users', fields: [
+                        { name: '_query_role', label: 'Lọc theo Role (Tùy chọn)', type: 'text', placeholder: 'ADMIN, TEACHER, STUDENT' }
+                    ]},
+                    { id: 'user_create', title: '4. Tạo User', method: 'POST', endpoint: '/api/users', fields: [
+                        { name: 'username', label: 'Tên đăng nhập', type: 'text' },
+                        { name: 'password', label: 'Mật khẩu', type: 'text', value: 'password123' },
+                        { name: 'email', label: 'Email', type: 'text' },
+                        { name: 'fullName', label: 'Họ và tên', type: 'text' },
+                        { name: 'role', label: 'Vai trò', type: 'select', options: ['ADMIN', 'TEACHER', 'STUDENT'], value: 'TEACHER' }
+                    ]},
+                    { id: 'user_delete', title: '5. Xóa User', method: 'DELETE', endpoint: '/api/users/{userId}', fields: [
+                        { name: '_path_userId', label: 'ID User cần xóa', type: 'number' }
+                    ]}
+                ]
+            },
+            {
+                group: "Quản lý Khóa học",
+                apis: [
+                    { id: 'course_list', title: '6. Danh sách Khóa học', method: 'GET', endpoint: '/api/courses', fields: [] },
+                    { id: 'course_create', title: '7. Tạo Khóa học (Admin)', method: 'POST', endpoint: '/api/courses', fields: [
+                        { name: 'title', label: 'Tiêu đề', type: 'text', value: 'Khóa học Test' },
+                        { name: 'description', label: 'Mô tả', type: 'text', value: 'Mô tả khóa học' },
+                        { name: 'price', label: 'Giá (VND)', type: 'number', value: '500000' },
+                        { name: 'durationHours', label: 'Thời lượng (Giờ)', type: 'number', value: '10' },
+                        { name: 'teacherId', label: 'ID Giảng viên', type: 'number', value: '2' }
+                    ]},
+                    { id: 'course_status', title: '8. Đổi trạng thái Khóa học (Admin)', method: 'PUT', endpoint: '/api/courses/{courseId}/status', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' },
+                        { name: 'status', label: 'Trạng thái', type: 'select', options: ['DRAFT', 'PUBLISHED', 'ARCHIVED'], value: 'PUBLISHED' }
+                    ]}
+                ]
+            },
+            {
+                group: "Quản lý Bài học",
+                apis: [
+                    { id: 'lesson_list', title: '9. Danh sách Bài học của KH', method: 'GET', endpoint: '/api/courses/{courseId}/lessons', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' }
+                    ]},
+                    { id: 'lesson_create', title: '10. Tạo Bài học (Teacher/Admin)', method: 'POST', endpoint: '/api/courses/{courseId}/lessons', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' },
+                        { name: 'title', label: 'Tiêu đề bài học', type: 'text', value: 'Bài học 1' },
+                        { name: 'contentUrl', label: 'Video URL', type: 'text', value: 'https://youtube.com' },
+                        { name: 'textContent', label: 'Nội dung chữ', type: 'text', value: 'Nội dung chi tiết' },
+                        { name: 'orderIndex', label: 'Số thứ tự', type: 'number', value: '1' }
+                    ]},
+                    { id: 'lesson_publish', title: '11. Publish Bài học (Teacher)', method: 'PUT', endpoint: '/api/lessons/{lessonId}/publish', fields: [
+                        { name: '_path_lessonId', label: 'ID Bài học', type: 'number' },
+                        { name: '_query_isPublished', label: 'Publish? (true/false)', type: 'select', options: ['true', 'false'], value: 'true' }
+                    ]}
+                ]
+            },
+            {
+                group: "Đăng ký & Học tập (Student)",
+                apis: [
+                    { id: 'enrollment_my', title: '12. Tiến độ của tôi', method: 'GET', endpoint: '/api/enrollments/my', fields: [] },
+                    { id: 'enrollment_create', title: '13. Đăng ký Khóa học', method: 'POST', endpoint: '/api/enrollments', fields: [
+                        { name: 'courseId', label: 'ID Khóa học muốn ĐK', type: 'number' }
+                    ]},
+                    { id: 'enrollment_complete', title: '14. Hoàn thành Bài học', method: 'PUT', endpoint: '/api/enrollments/{enrollmentId}/complete_lesson/{lessonId}', fields: [
+                        { name: '_path_enrollmentId', label: 'ID Đăng ký (Enrollment ID)', type: 'number' },
+                        { name: '_path_lessonId', label: 'ID Bài học (Lesson ID)', type: 'number' }
+                    ]}
+                ]
+            }
+        ];
+
+        let currentApi = null;
+
+        // --- 2. RENDER SIDEBAR ---
+        const navContainer = document.getElementById('nav-container');
+        apiConfig.forEach(group => {
+            const groupDiv = document.createElement('div');
+            groupDiv.innerHTML = `<h3 class="font-bold text-gray-700 uppercase text-xs tracking-wider mb-2">${group.group}</h3>`;
+            const ul = document.createElement('ul');
+            ul.className = "space-y-1";
+            group.apis.forEach(api => {
+                const li = document.createElement('li');
+                li.innerHTML = `<button onclick="selectApi('${api.id}')" class="w-full text-left px-3 py-2 rounded-md text-sm text-gray-600 hover:bg-gray-100 transition-colors" id="btn_api_${api.id}">${api.method} ${api.title}</button>`;
+                ul.appendChild(li);
+            });
+            groupDiv.appendChild(ul);
+            navContainer.appendChild(groupDiv);
+        });
+
+        // --- 3. HANDLE API SELECTION ---
+        window.selectApi = function(apiId) {
+            // Highlight button
+            document.querySelectorAll('button[id^="btn_api_"]').forEach(btn => btn.classList.remove('active-btn'));
+            document.getElementById(`btn_api_${apiId}`).classList.add('active-btn');
+
+            // Find API config
+            currentApi = null;
+            apiConfig.forEach(g => g.apis.forEach(a => { if(a.id === apiId) currentApi = a; }));
+            if(!currentApi) return;
+
+            // Render Form
+            document.getElementById('formTitle').innerText = `[${currentApi.method}] ${currentApi.title}`;
+            document.getElementById('formEndpoint').innerText = currentApi.endpoint;
+            
+            const form = document.getElementById('dynamicForm');
+            form.innerHTML = '';
+
+            if (currentApi.fields.length === 0) {
+                form.innerHTML = '<p class="text-sm text-gray-500 italic">API này không yêu cầu tham số đầu vào.</p>';
+            }
+
+            currentApi.fields.forEach(field => {
+                const div = document.createElement('div');
+                let inputHtml = '';
+                if (field.type === 'select') {
+                    const optionsHtml = field.options.map(opt => `<option value="${opt}" ${opt === field.value ? 'selected' : ''}>${opt}</option>`).join('');
+                    inputHtml = `<select id="input_${field.name}" class="w-full border-gray-300 border rounded-md shadow-sm px-3 py-2 theme-focus sm:text-sm">${optionsHtml}</select>`;
+                } else {
+                    inputHtml = `<input type="${field.type}" id="input_${field.name}" value="${field.value || ''}" placeholder="${field.placeholder || ''}" class="w-full border-gray-300 border rounded-md shadow-sm px-3 py-2 theme-focus sm:text-sm">`;
+                }
+                
+                div.innerHTML = `
+                    <label class="block text-sm font-medium text-gray-700 mb-1">${field.label} ${field.name.startsWith('_') ? '(Trên URL)' : '(Trong Body)'}</label>
+                    ${inputHtml}
+                `;
+                form.appendChild(div);
+            });
+
+            // Reset UI
+            document.getElementById('jsonInput').innerText = 'Chưa có dữ liệu';
+            document.getElementById('jsonOutput').innerText = 'Chưa có dữ liệu';
+            document.getElementById('statusIndicator').innerText = '';
+            document.getElementById('tableContainer').classList.add('hidden');
+            
+            // Auto update JSON Input when typing
+            form.addEventListener('input', updateJsonInputPreview);
+            updateJsonInputPreview();
+            // Save to localStorage
+            localStorage.setItem('activeApiId', apiId);
+        };
+
+        function updateJsonInputPreview() {
+            if(!currentApi) return;
+            if(currentApi.method === 'GET' || currentApi.method === 'DELETE') {
+                document.getElementById('jsonInput').innerText = '// API này gửi dữ liệu qua URL, không có Body.';
+                return;
+            }
+            const bodyData = {};
+            currentApi.fields.forEach(f => {
+                if(!f.name.startsWith('_')) {
+                    const val = document.getElementById(`input_${f.name}`).value;
+                    bodyData[f.name] = (f.type === 'number') ? Number(val) : val;
+                }
+            });
+            document.getElementById('jsonInput').innerHTML = syntaxHighlight(JSON.stringify(bodyData, null, 2));
+        }
+
+        // --- 4. EXECUTE REQUEST ---
+        document.getElementById('btnExecute').addEventListener('click', async () => {
+            if(!currentApi) return alert('Vui lòng chọn 1 API!');
+            
+            const baseUrl = document.getElementById('baseUrl').value;
+            const token = document.getElementById('jwtToken').value;
+            let finalEndpoint = currentApi.endpoint;
+            const bodyData = {};
+            const queryParams = new URLSearchParams();
+
+            // Extract data from form
+            currentApi.fields.forEach(f => {
+                const el = document.getElementById(`input_${f.name}`);
+                const val = el ? el.value : '';
+                
+                if (f.name.startsWith('_path_')) {
+                    // Replace {id} in endpoint
+                    const paramName = f.name.replace('_path_', '');
+                    finalEndpoint = finalEndpoint.replace(`{${paramName}}`, val);
+                } else if (f.name.startsWith('_query_')) {
+                    // Add to query string
+                    const paramName = f.name.replace('_query_', '');
+                    if(val) queryParams.append(paramName, val);
+                } else {
+                    // Add to Body
+                    bodyData[f.name] = (f.type === 'number') ? Number(val) : val;
+                }
+            });
+
+            if(queryParams.toString()) {
+                finalEndpoint += `?${queryParams.toString()}`;
+            }
+
+            const fetchOptions = {
+                method: currentApi.method,
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+            if(token) fetchOptions.headers['Authorization'] = `Bearer ${token}`;
+            if(currentApi.method !== 'GET' && currentApi.method !== 'DELETE') {
+                fetchOptions.body = JSON.stringify(bodyData);
+            }
+
+            document.getElementById('statusIndicator').innerText = 'Đang gửi request...';
+            document.getElementById('statusIndicator').className = 'py-2 font-semibold text-yellow-600';
+            document.getElementById('jsonOutput').innerText = 'Loading...';
+            document.getElementById('tableContainer').classList.add('hidden');
+
+            try {
+                const response = await fetch(`${baseUrl}${finalEndpoint}`, fetchOptions);
+                const result = await response.json();
+
+                // Show Output JSON
+                document.getElementById('jsonOutput').innerHTML = syntaxHighlight(JSON.stringify(result, null, 2));
+
+                // Status Indicator
+                if(response.ok) {
+                    document.getElementById('statusIndicator').innerText = `Thành công (${response.status})`;
+                    document.getElementById('statusIndicator').className = 'py-2 font-semibold text-green-600';
+                    
+                    // Auto-save token and apply theme if login
+                    if(currentApi.id === 'auth_login' && result.data && result.data.token) {
+                        document.getElementById('jwtToken').value = result.data.token;
+                        localStorage.setItem('savedJwtToken', result.data.token);
+                        
+                        const role = result.data.user.role;
+                        document.getElementById('roleBadge').innerText = role;
+                        document.getElementById('roleBadge').classList.remove('hidden');
+                        
+                        // Apply dynamic theme based on role
+                        document.body.className = `bg-gray-100 min-h-screen flex flex-col font-sans theme-${role}`;
+                        localStorage.setItem('savedRole', role);
+                    }
+
+                    // Render Table if data is array or has items
+                    renderTable(result.data);
+
+                } else {
+                    document.getElementById('statusIndicator').innerText = `Lỗi (${response.status}) - ${result.message || 'Unknown'}`;
+                    document.getElementById('statusIndicator').className = 'py-2 font-semibold text-red-600';
+                }
+
+            } catch (error) {
+                document.getElementById('jsonOutput').innerText = error.toString();
+                document.getElementById('statusIndicator').innerText = `Lỗi kết nối (Mạng/CORS)`;
+                document.getElementById('statusIndicator').className = 'py-2 font-semibold text-red-600';
+            }
+        });
+
+        // --- 5. UTILITIES ---
+        function renderTable(data) {
+            let list = [];
+            if(Array.isArray(data)) list = data;
+            else if(data && Array.isArray(data.items)) list = data.items;
+            else return; // Not a list
+
+            if(list.length === 0) return;
+
+            const tableContainer = document.getElementById('tableContainer');
+            const thead = document.getElementById('tableHead');
+            const tbody = document.getElementById('tableBody');
+            
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+
+            // Get columns
+            const columns = Object.keys(list[0]);
+            
+            const trHead = document.createElement('tr');
+            columns.forEach(col => {
+                const th = document.createElement('th');
+                th.className = "px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider";
+                th.innerText = col;
+                trHead.appendChild(th);
+            });
+            thead.appendChild(trHead);
+
+            list.forEach(item => {
+                const tr = document.createElement('tr');
+                columns.forEach(col => {
+                    const td = document.createElement('td');
+                    td.className = "px-6 py-4 whitespace-nowrap text-sm text-gray-900";
+                    let val = item[col];
+                    if(typeof val === 'object') val = JSON.stringify(val);
+                    td.innerText = val;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+
+            tableContainer.classList.remove('hidden');
+        }
+
+        function syntaxHighlight(json) {
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                var cls = 'number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'key';
+                    } else {
+                        cls = 'string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+
+        // --- 6. INITIALIZATION & STATE RESTORE ---
+        function initializeApp() {
+            // Khôi phục Token và Theme
+            const savedToken = localStorage.getItem('savedJwtToken');
+            if (savedToken) {
+                document.getElementById('jwtToken').value = savedToken;
+            }
+            
+            const savedRole = localStorage.getItem('savedRole');
+            if (savedRole) {
+                document.getElementById('roleBadge').innerText = savedRole;
+                document.getElementById('roleBadge').classList.remove('hidden');
+                document.body.className = `bg-gray-100 min-h-screen flex flex-col font-sans theme-${savedRole}`;
+            }
+
+            // Khôi phục Tab
+            const savedApiId = localStorage.getItem('activeApiId');
+            if (savedApiId && document.getElementById(`btn_api_${savedApiId}`)) {
+                selectApi(savedApiId);
+            } else {
+                selectApi('auth_login');
+            }
+        }
+
+        initializeApp();
+
+    </script>
+</body>
+</html>
