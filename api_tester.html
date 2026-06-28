@@ -64,7 +64,7 @@
         .key { color: #9cdcfe; }
     </style>
 </head>
-<body class="bg-gray-100 min-h-screen flex flex-col font-sans">
+<body class="bg-gray-100 h-screen overflow-hidden flex flex-col font-sans">
 
     <!-- Header -->
     <header class="theme-bg text-white p-4 shadow-md flex justify-between items-center transition-colors duration-300">
@@ -82,7 +82,7 @@
         </div>
     </header>
 
-    <div class="flex flex-1 overflow-hidden">
+    <div class="flex flex-1 overflow-hidden min-h-0">
         <!-- Sidebar Navigation -->
         <aside class="w-64 bg-white border-r overflow-y-auto p-4 space-y-6 shadow-inner">
             <div id="nav-container"></div>
@@ -143,73 +143,186 @@
                         { name: 'username', label: 'Tên đăng nhập', type: 'text', value: 'admin' },
                         { name: 'password', label: 'Mật khẩu', type: 'text', value: 'admin123' }
                     ]},
-                    { id: 'auth_me', title: '2. Thông tin cá nhân', method: 'GET', endpoint: '/api/auth/me', fields: [] }
+                    { id: 'auth_verify', title: '2. Xác thực token', method: 'POST', endpoint: '/api/auth/verify', fields: [] },
+                    { id: 'auth_me', title: '3. Thông tin cá nhân', method: 'GET', endpoint: '/api/auth/me', fields: [] },
+                    { id: 'auth_logout', title: '30. Đăng xuất', method: 'POST', endpoint: '/api/auth/logout', fields: [] }
                 ]
             },
             {
-                group: "Quản lý Người dùng (Admin)",
+                group: "Quản lý Người dùng",
                 apis: [
-                    { id: 'user_list', title: '3. Danh sách Users', method: 'GET', endpoint: '/api/users', fields: [
-                        { name: '_query_role', label: 'Lọc theo Role (Tùy chọn)', type: 'text', placeholder: 'ADMIN, TEACHER, STUDENT' }
+                    { id: 'user_list', title: '4. Danh sách Users (Admin)', method: 'GET', endpoint: '/api/users', fields: [
+                        { name: '_query_role', label: 'Lọc theo Role', type: 'text', placeholder: 'ADMIN, TEACHER, STUDENT' },
+                        { name: '_query_status', label: 'Lọc theo Trạng thái', type: 'select', options: ['', 'true', 'false'], value: '' }
                     ]},
-                    { id: 'user_create', title: '4. Tạo User', method: 'POST', endpoint: '/api/users', fields: [
+                    { id: 'user_detail', title: '5. Chi tiết User (Admin)', method: 'GET', endpoint: '/api/users/{userId}', fields: [
+                        { name: '_path_userId', label: 'ID User', type: 'number' }
+                    ]},
+                    { id: 'user_create', title: '6. Tạo User (Admin)', method: 'POST', endpoint: '/api/users', fields: [
                         { name: 'username', label: 'Tên đăng nhập', type: 'text' },
                         { name: 'password', label: 'Mật khẩu', type: 'text', value: 'password123' },
                         { name: 'email', label: 'Email', type: 'text' },
                         { name: 'fullName', label: 'Họ và tên', type: 'text' },
                         { name: 'role', label: 'Vai trò', type: 'select', options: ['ADMIN', 'TEACHER', 'STUDENT'], value: 'TEACHER' }
                     ]},
-                    { id: 'user_delete', title: '5. Xóa User', method: 'DELETE', endpoint: '/api/users/{userId}', fields: [
-                        { name: '_path_userId', label: 'ID User cần xóa', type: 'number' }
+                    { id: 'user_role', title: '7. Đổi Role User (Admin)', method: 'PUT', endpoint: '/api/users/{userId}/role', fields: [
+                        { name: '_path_userId', label: 'ID User', type: 'number' },
+                        { name: 'role', label: 'Role mới', type: 'select', options: ['ADMIN', 'TEACHER', 'STUDENT'] }
+                    ]},
+                    { id: 'user_status', title: '8. Đổi Trạng thái User (Admin)', method: 'PUT', endpoint: '/api/users/{userId}/status', fields: [
+                        { name: '_path_userId', label: 'ID User', type: 'number' },
+                        { name: '_query_isActive', label: 'Hoạt động? (true/false)', type: 'select', options: ['true', 'false'] }
+                    ]},
+                    { id: 'user_delete', title: '9. Xóa User (Admin)', method: 'DELETE', endpoint: '/api/users/{userId}', fields: [
+                        { name: '_path_userId', label: 'ID User', type: 'number' }
+                    ]},
+                    { id: 'user_update', title: '26. Cập nhật Profile', method: 'PUT', endpoint: '/api/users/{userId}', fields: [
+                        { name: '_path_userId', label: 'ID User', type: 'number' },
+                        { name: 'fullName', label: 'Họ và tên', type: 'text' },
+                        { name: 'email', label: 'Email', type: 'text' }
+                    ]},
+                    { id: 'user_password', title: '27. Đổi mật khẩu', method: 'PUT', endpoint: '/api/users/{userId}/password', fields: [
+                        { name: '_path_userId', label: 'ID User', type: 'number' },
+                        { name: 'currentPassword', label: 'Mật khẩu cũ (Bỏ trống nếu Admin đổi)', type: 'text' },
+                        { name: 'newPassword', label: 'Mật khẩu mới', type: 'text' }
                     ]}
                 ]
             },
             {
                 group: "Quản lý Khóa học",
                 apis: [
-                    { id: 'course_list', title: '6. Danh sách Khóa học', method: 'GET', endpoint: '/api/courses', fields: [] },
-                    { id: 'course_create', title: '7. Tạo Khóa học (Admin)', method: 'POST', endpoint: '/api/courses', fields: [
+                    { id: 'course_list', title: '10. Danh sách Khóa học', method: 'GET', endpoint: '/api/courses', fields: [
+                        { name: '_query_search', label: 'Tìm kiếm (Tùy chọn)', type: 'text' },
+                        { name: '_query_teacherId', label: 'ID Giảng viên (Tùy chọn)', type: 'number' },
+                        { name: '_query_status', label: 'Trạng thái (Tùy chọn)', type: 'select', options: ['', 'DRAFT', 'PUBLISHED', 'ARCHIVED'], value: '' }
+                    ]},
+                    { id: 'course_detail', title: '11. Chi tiết Khóa học', method: 'GET', endpoint: '/api/courses/{courseId}', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' }
+                    ]},
+                    { id: 'course_create', title: '12. Tạo Khóa học (Admin)', method: 'POST', endpoint: '/api/courses', fields: [
                         { name: 'title', label: 'Tiêu đề', type: 'text', value: 'Khóa học Test' },
                         { name: 'description', label: 'Mô tả', type: 'text', value: 'Mô tả khóa học' },
                         { name: 'price', label: 'Giá (VND)', type: 'number', value: '500000' },
                         { name: 'durationHours', label: 'Thời lượng (Giờ)', type: 'number', value: '10' },
                         { name: 'teacherId', label: 'ID Giảng viên', type: 'number', value: '2' }
                     ]},
-                    { id: 'course_status', title: '8. Đổi trạng thái Khóa học (Admin)', method: 'PUT', endpoint: '/api/courses/{courseId}/status', fields: [
+                    { id: 'course_update', title: '13. Cập nhật Khóa học (Admin)', method: 'PUT', endpoint: '/api/courses/{courseId}', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' },
+                        { name: 'title', label: 'Tiêu đề', type: 'text' },
+                        { name: 'description', label: 'Mô tả', type: 'text' },
+                        { name: 'price', label: 'Giá (VND)', type: 'number' },
+                        { name: 'durationHours', label: 'Thời lượng (Giờ)', type: 'number' },
+                        { name: 'teacherId', label: 'ID Giảng viên', type: 'number' }
+                    ]},
+                    { id: 'course_status', title: '14. Đổi trạng thái Khóa học (Admin)', method: 'PUT', endpoint: '/api/courses/{courseId}/status', fields: [
                         { name: '_path_courseId', label: 'ID Khóa học', type: 'number' },
                         { name: 'status', label: 'Trạng thái', type: 'select', options: ['DRAFT', 'PUBLISHED', 'ARCHIVED'], value: 'PUBLISHED' }
+                    ]},
+                    { id: 'course_delete', title: '15. Xóa Khóa học (Admin)', method: 'DELETE', endpoint: '/api/courses/{courseId}', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' }
                     ]}
                 ]
             },
             {
                 group: "Quản lý Bài học",
                 apis: [
-                    { id: 'lesson_list', title: '9. Danh sách Bài học của KH', method: 'GET', endpoint: '/api/courses/{courseId}/lessons', fields: [
+                    { id: 'lesson_list', title: '16. Danh sách Bài học của KH', method: 'GET', endpoint: '/api/courses/{courseId}/lessons', fields: [
                         { name: '_path_courseId', label: 'ID Khóa học', type: 'number' }
                     ]},
-                    { id: 'lesson_create', title: '10. Tạo Bài học (Teacher/Admin)', method: 'POST', endpoint: '/api/courses/{courseId}/lessons', fields: [
+                    { id: 'lesson_detail', title: '17. Chi tiết Bài học', method: 'GET', endpoint: '/api/lessons/{lessonId}', fields: [
+                        { name: '_path_lessonId', label: 'ID Bài học', type: 'number' }
+                    ]},
+                    { id: 'lesson_create', title: '18. Tạo Bài học (Teacher/Admin)', method: 'POST', endpoint: '/api/courses/{courseId}/lessons', fields: [
                         { name: '_path_courseId', label: 'ID Khóa học', type: 'number' },
                         { name: 'title', label: 'Tiêu đề bài học', type: 'text', value: 'Bài học 1' },
                         { name: 'contentUrl', label: 'Video URL', type: 'text', value: 'https://youtube.com' },
                         { name: 'textContent', label: 'Nội dung chữ', type: 'text', value: 'Nội dung chi tiết' },
                         { name: 'orderIndex', label: 'Số thứ tự', type: 'number', value: '1' }
                     ]},
-                    { id: 'lesson_publish', title: '11. Publish Bài học (Teacher)', method: 'PUT', endpoint: '/api/lessons/{lessonId}/publish', fields: [
+                    { id: 'lesson_update', title: '19. Cập nhật Bài học (Teacher/Admin)', method: 'PUT', endpoint: '/api/lessons/{lessonId}', fields: [
+                        { name: '_path_lessonId', label: 'ID Bài học', type: 'number' },
+                        { name: 'title', label: 'Tiêu đề bài học', type: 'text' },
+                        { name: 'contentUrl', label: 'Video URL', type: 'text' },
+                        { name: 'textContent', label: 'Nội dung chữ', type: 'text' },
+                        { name: 'orderIndex', label: 'Số thứ tự', type: 'number' }
+                    ]},
+                    { id: 'lesson_publish', title: '20. Publish Bài học (Teacher)', method: 'PUT', endpoint: '/api/lessons/{lessonId}/publish', fields: [
                         { name: '_path_lessonId', label: 'ID Bài học', type: 'number' },
                         { name: '_query_isPublished', label: 'Publish? (true/false)', type: 'select', options: ['true', 'false'], value: 'true' }
+                    ]},
+                    { id: 'lesson_delete', title: '21. Xóa Bài học (Teacher/Admin)', method: 'DELETE', endpoint: '/api/lessons/{lessonId}', fields: [
+                        { name: '_path_lessonId', label: 'ID Bài học', type: 'number' }
+                    ]},
+                    { id: 'lesson_preview', title: '44. Nội dung xem trước bài học', method: 'GET', endpoint: '/api/lessons/{lessonId}/content_preview', fields: [
+                        { name: '_path_lessonId', label: 'ID Bài học', type: 'number' }
                     ]}
                 ]
             },
             {
                 group: "Đăng ký & Học tập (Student)",
                 apis: [
-                    { id: 'enrollment_my', title: '12. Tiến độ của tôi', method: 'GET', endpoint: '/api/enrollments/my', fields: [] },
-                    { id: 'enrollment_create', title: '13. Đăng ký Khóa học', method: 'POST', endpoint: '/api/enrollments', fields: [
+                    { id: 'enrollment_my', title: '22. Tiến độ học của tôi', method: 'GET', endpoint: '/api/enrollments/my', fields: [] },
+                    { id: 'enrollment_create', title: '23. Đăng ký Khóa học', method: 'POST', endpoint: '/api/enrollments', fields: [
                         { name: 'courseId', label: 'ID Khóa học muốn ĐK', type: 'number' }
                     ]},
-                    { id: 'enrollment_complete', title: '14. Hoàn thành Bài học', method: 'PUT', endpoint: '/api/enrollments/{enrollmentId}/complete_lesson/{lessonId}', fields: [
+                    { id: 'enrollment_detail', title: '24. Chi tiết Đăng ký', method: 'GET', endpoint: '/api/enrollments/{enrollmentId}', fields: [
+                        { name: '_path_enrollmentId', label: 'ID Đăng ký', type: 'number' }
+                    ]},
+                    { id: 'enrollment_complete', title: '25. Hoàn thành Bài học', method: 'PUT', endpoint: '/api/enrollments/{enrollmentId}/complete_lesson/{lessonId}', fields: [
                         { name: '_path_enrollmentId', label: 'ID Đăng ký (Enrollment ID)', type: 'number' },
                         { name: '_path_lessonId', label: 'ID Bài học (Lesson ID)', type: 'number' }
+                    ]}
+                ]
+            },
+            {
+                group: "Đánh giá (Reviews)",
+                apis: [
+                    { id: 'review_list', title: '40. Danh sách Review KH', method: 'GET', endpoint: '/api/courses/{courseId}/reviews', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' }
+                    ]},
+                    { id: 'review_create', title: '41. Viết Review (Student)', method: 'POST', endpoint: '/api/courses/{courseId}/reviews', fields: [
+                        { name: '_path_courseId', label: 'ID Khóa học', type: 'number' },
+                        { name: 'rating', label: 'Đánh giá (1-5 sao)', type: 'number', value: '5' },
+                        { name: 'comment', label: 'Bình luận', type: 'text' }
+                    ]},
+                    { id: 'review_update', title: '42. Sửa Review (Owner/Admin)', method: 'PUT', endpoint: '/api/reviews/{reviewId}', fields: [
+                        { name: '_path_reviewId', label: 'ID Review', type: 'number' },
+                        { name: 'rating', label: 'Đánh giá (1-5 sao)', type: 'number', value: '5' },
+                        { name: 'comment', label: 'Bình luận mới', type: 'text' }
+                    ]},
+                    { id: 'review_delete', title: '43. Xóa Review (Owner/Admin)', method: 'DELETE', endpoint: '/api/reviews/{reviewId}', fields: [
+                        { name: '_path_reviewId', label: 'ID Review', type: 'number' }
+                    ]}
+                ]
+            },
+            {
+                group: "Thông báo (Notifications)",
+                apis: [
+                    { id: 'noti_list', title: '33. Danh sách Thông báo của tôi', method: 'GET', endpoint: '/api/notifications', fields: [] },
+                    { id: 'noti_read', title: '34. Đánh dấu đã đọc', method: 'PUT', endpoint: '/api/notifications/{notificationId}/read', fields: [
+                        { name: '_path_notificationId', label: 'ID Thông báo', type: 'number' }
+                    ]},
+                    { id: 'noti_create', title: '35. Tạo Thông báo (Admin)', method: 'POST', endpoint: '/api/notifications', fields: [
+                        { name: 'userId', label: 'ID User nhận', type: 'number' },
+                        { name: 'title', label: 'Tiêu đề', type: 'text' },
+                        { name: 'message', label: 'Nội dung', type: 'text' }
+                    ]},
+                    { id: 'noti_delete', title: '36. Xóa Thông báo (Admin)', method: 'DELETE', endpoint: '/api/notifications/{notificationId}', fields: [
+                        { name: '_path_notificationId', label: 'ID Thông báo', type: 'number' }
+                    ]}
+                ]
+            },
+            {
+                group: "Báo cáo Thống kê (Reports - Admin)",
+                apis: [
+                    { id: 'report_top_courses', title: '37. Khóa học phổ biến', method: 'GET', endpoint: '/api/reports/top_courses', fields: [
+                        { name: '_query_limit', label: 'Số lượng lấy (Limit)', type: 'number', value: '10' }
+                    ]},
+                    { id: 'report_student', title: '38. Tiến độ Sinh viên', method: 'GET', endpoint: '/api/reports/student_progress/{studentId}', fields: [
+                        { name: '_path_studentId', label: 'ID Sinh viên', type: 'number' }
+                    ]},
+                    { id: 'report_teacher', title: '39. Tổng quan Giảng viên', method: 'GET', endpoint: '/api/reports/teacher_courses_overview/{teacherId}', fields: [
+                        { name: '_path_teacherId', label: 'ID Giảng viên', type: 'number' }
                     ]}
                 ]
             }
@@ -219,9 +332,18 @@
 
         // --- 2. RENDER SIDEBAR ---
         const navContainer = document.getElementById('nav-container');
-        apiConfig.forEach(group => {
+        apiConfig.forEach((group, index) => {
             const groupDiv = document.createElement('div');
-            groupDiv.innerHTML = `<h3 class="font-bold text-gray-700 uppercase text-xs tracking-wider mb-2">${group.group}</h3>`;
+            groupDiv.className = "border border-gray-200 rounded-md overflow-hidden";
+            
+            const headerBtn = document.createElement('button');
+            headerBtn.className = "w-full text-left px-3 py-2 bg-gray-50 hover:bg-gray-100 transition-colors font-bold text-gray-700 uppercase text-xs tracking-wider flex justify-between items-center";
+            headerBtn.innerHTML = `<span>${group.group}</span><span id="icon_group_${index}" class="text-gray-400">▼</span>`;
+            
+            const ulWrapper = document.createElement('div');
+            ulWrapper.id = `group_${index}`;
+            ulWrapper.className = "hidden bg-white px-2 py-2";
+            
             const ul = document.createElement('ul');
             ul.className = "space-y-1";
             group.apis.forEach(api => {
@@ -229,7 +351,21 @@
                 li.innerHTML = `<button onclick="selectApi('${api.id}')" class="w-full text-left px-3 py-2 rounded-md text-sm text-gray-600 hover:bg-gray-100 transition-colors" id="btn_api_${api.id}">${api.method} ${api.title}</button>`;
                 ul.appendChild(li);
             });
-            groupDiv.appendChild(ul);
+            
+            headerBtn.onclick = () => {
+                const isHidden = ulWrapper.classList.contains('hidden');
+                if (isHidden) {
+                    ulWrapper.classList.remove('hidden');
+                    document.getElementById(`icon_group_${index}`).innerText = '▲';
+                } else {
+                    ulWrapper.classList.add('hidden');
+                    document.getElementById(`icon_group_${index}`).innerText = '▼';
+                }
+            };
+            
+            ulWrapper.appendChild(ul);
+            groupDiv.appendChild(headerBtn);
+            groupDiv.appendChild(ulWrapper);
             navContainer.appendChild(groupDiv);
         });
 
@@ -237,7 +373,17 @@
         window.selectApi = function(apiId) {
             // Highlight button
             document.querySelectorAll('button[id^="btn_api_"]').forEach(btn => btn.classList.remove('active-btn'));
-            document.getElementById(`btn_api_${apiId}`).classList.add('active-btn');
+            const activeBtn = document.getElementById(`btn_api_${apiId}`);
+            if(activeBtn) {
+                activeBtn.classList.add('active-btn');
+                // Auto expand parent group if hidden
+                const groupWrapper = activeBtn.closest('[id^="group_"]');
+                if (groupWrapper && groupWrapper.classList.contains('hidden')) {
+                    groupWrapper.classList.remove('hidden');
+                    const idx = groupWrapper.id.split('_')[1];
+                    document.getElementById(`icon_group_${idx}`).innerText = '▲';
+                }
+            }
 
             // Find API config
             currentApi = null;
@@ -372,8 +518,22 @@
                         document.getElementById('roleBadge').classList.remove('hidden');
                         
                         // Apply dynamic theme based on role
-                        document.body.className = `bg-gray-100 min-h-screen flex flex-col font-sans theme-${role}`;
+                        document.body.className = `bg-gray-100 h-screen overflow-hidden flex flex-col font-sans theme-${role}`;
                         localStorage.setItem('savedRole', role);
+                    } else if (currentApi.id === 'auth_logout') {
+                        // Clear Token and Role
+                        document.getElementById('jwtToken').value = '';
+                        localStorage.removeItem('savedJwtToken');
+                        localStorage.removeItem('savedRole');
+                        
+                        document.getElementById('roleBadge').innerText = 'GUEST';
+                        document.getElementById('roleBadge').classList.add('hidden');
+                        
+                        // Reset theme
+                        document.body.className = `bg-gray-100 h-screen overflow-hidden flex flex-col font-sans`;
+                        
+                        // Switch to login tab
+                        setTimeout(() => selectApi('auth_login'), 500);
                     }
 
                     // Render Table if data is array or has items
@@ -466,7 +626,7 @@
             if (savedRole) {
                 document.getElementById('roleBadge').innerText = savedRole;
                 document.getElementById('roleBadge').classList.remove('hidden');
-                document.body.className = `bg-gray-100 min-h-screen flex flex-col font-sans theme-${savedRole}`;
+                document.body.className = `bg-gray-100 h-screen overflow-hidden flex flex-col font-sans theme-${savedRole}`;
             }
 
             // Khôi phục Tab

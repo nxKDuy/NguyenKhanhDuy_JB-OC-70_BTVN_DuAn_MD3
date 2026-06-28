@@ -176,10 +176,11 @@ public class UserServiceImpl implements UserService {
         // Không cho xóa TEACHER đang phụ trách khóa học
         if (user.getRole() == Role.TEACHER && courseRepository.existsByTeacherId(id)) {
             throw new ConflictException(
-                    "Giảng viên này đang phụ trách khóa học. Vui lòng chuyển giao hoặc xóa các khóa học trước khi xóa tài khoản.");
+                    "Giảng viên này đang phụ trách khóa học. Vui lòng chuyển giao hoặc xóa các khóa học trước khi vô hiệu hóa tài khoản.");
         }
 
-        userRepository.deleteById(id);
+        user.setIsActive(false);
+        userRepository.save(user);
     }
 
     @Override
